@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#e11d48">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>CrimsonPlayer Web</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Left Sidebar (Desktop > 900px) -->
+    <aside id="sidebar" aria-label="Your Library">
+      <div class="sidebar-library-panel">
+        <div class="library-header">
+          <span class="library-title">Your Library</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="conn-pill" id="sidebar-conn-pill" title="Streaming host status">Connecting…</span>
+            <button type="button" class="icon-btn" id="btn-new-playlist" title="New playlist" aria-label="New playlist">＋</button>
+          </div>
+        </div>
+        <div class="library-search">
+          <input type="text" id="library-search-input" placeholder="Search in library" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="library-chips" id="library-chips">
+          <button type="button" class="library-chip active" data-lib-filter="all">All</button>
+          <button type="button" class="library-chip" data-lib-filter="playlists">Playlists</button>
+          <button type="button" class="library-chip" data-lib-filter="folders">Folders</button>
+        </div>
+        <div class="library-scroll" id="library-scroll"></div>
+      </div>
+    </aside>
+
+    <!-- Center Stage -->
+    <main id="main">
+      <header class="main-top-bar">
+        <div class="top-left">
+          <button type="button" class="nav-arrow" id="nav-back" title="Back" aria-label="Back" disabled>‹</button>
+          <button type="button" class="nav-arrow" id="nav-forward" title="Forward" aria-label="Forward" disabled>›</button>
+          <button type="button" class="top-circle-btn" id="btn-home" title="Home" aria-label="Home">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+          </button>
+        </div>
+        <div class="top-search">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+          <input type="text" id="top-search-input" placeholder="What do you want to play?" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="top-right">
+          <button type="button" class="top-pill-btn" id="btn-target-toggle" title="Switch between streaming on this device or controlling PC">
+            <span class="dot" id="target-dot"></span>
+            <span id="target-label">Device</span>
+          </button>
+          <button type="button" class="top-circle-btn" id="btn-settings" title="Settings" aria-label="Settings">⚙</button>
+          <button type="button" class="top-circle-btn" id="btn-shortcuts" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
+          <button type="button" class="top-circle-btn" id="btn-account" title="Account &amp; Sync" aria-label="Account and Sync">
+            <span id="account-avatar">👤</span>
+          </button>
+        </div>
+      </header>
+      <div id="main-content"><div class="empty-state">Loading…</div></div>
+    </main>
+
+    <!-- Right Sidebar (Now Playing on Desktop > 900px) -->
+    <aside id="now-playing" aria-label="Now Playing">
+      <div class="right-panel-header">
+        <span class="right-panel-title" id="rp-context-title">Now Playing</span>
+        <button type="button" class="icon-btn" id="btn-rp-expand" title="Full-Screen View" aria-label="Full-Screen View">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+      </div>
+      <div class="right-panel-content" id="right-panel-content"></div>
+    </aside>
+
+    <!-- Player Bar (Desktop Footer & Mobile Mini-Player) -->
+    <footer id="player">
+      <div class="mobile-progress-line"><div class="mobile-progress-fill" id="mobile-progress-fill"></div></div>
+      <div class="player-left" id="player-open-fs">
+        <div id="player-cover"></div>
+        <div class="player-meta">
+          <div id="player-title">Not playing</div>
+          <div id="player-artist">Sign in to load your library</div>
+        </div>
+        <button type="button" class="ctrl-btn save-btn" id="player-like" title="Save to Liked Songs" aria-label="Save to Liked Songs">♡</button>
+      </div>
+
+      <div class="player-center">
+        <div class="controls-row">
+          <button type="button" class="ctrl-btn" id="btn-shuffle" title="Shuffle" aria-label="Shuffle">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>
+          </button>
+          <button type="button" class="ctrl-btn" id="btn-prev" title="Previous" aria-label="Previous">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19 20 9 12l10-8z"/><rect x="4" y="4" width="2.4" height="16" rx="1"/></svg>
+          </button>
+          <button type="button" class="ctrl-btn play-pause" id="btn-play-pause" title="Play/Pause" aria-label="Play or Pause">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>
+          </button>
+          <button type="button" class="ctrl-btn" id="btn-next" title="Next" aria-label="Next">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M5 4l10 8-10 8z"/><rect x="17.6" y="4" width="2.4" height="16" rx="1"/></svg>
+          </button>
+          <button type="button" class="ctrl-btn" id="btn-repeat" title="Repeat" aria-label="Repeat">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          </button>
+        </div>
+        <div class="progress-row">
+          <span id="elapsed">0:00</span>
+          <input type="range" id="seek-slider" min="0" max="1000" value="0" aria-label="Seek">
+          <span id="total">0:00</span>
+        </div>
+      </div>
+
+      <div class="player-right">
+        <div class="speed-wrap">
+          <button type="button" class="ctrl-btn speed-btn" id="btn-speed" title="Playback speed &amp; virtual remixes">1.0x</button>
+          <div class="speed-pop hidden" id="speed-pop">
+            <div class="speed-pop-title">Speed &amp; Virtual Remix</div>
+            <div class="speed-presets">
+              <button type="button" class="speed-preset-btn" data-speed-preset="0.85">0.85x Slowed</button>
+              <button type="button" class="speed-preset-btn" data-speed-preset="1.0">1.0x Normal</button>
+              <button type="button" class="speed-preset-btn" data-speed-preset="1.15">1.15x Sped Up</button>
+            </div>
+            <div class="speed-pop-row">
+              <span>Custom speed</span>
+              <span id="speed-val">1.00x</span>
+            </div>
+            <input type="range" id="speed-range" min="0.5" max="2.0" step="0.05" value="1">
+            <label class="speed-toggle">
+              <input type="checkbox" id="speed-pitch" checked> Preserve pitch (off = vinyl pitch shift)
+            </label>
+          </div>
+        </div>
+        <button type="button" class="ctrl-btn" id="btn-fullscreen" title="Full-Screen Player" aria-label="Full-Screen Player">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn" id="btn-mute" title="Mute" aria-label="Mute">🔊</button>
+        <input type="range" id="volume-slider" min="0" max="100" value="100" aria-label="Volume">
+      </div>
+    </footer>
+
+    <!-- Mobile Bottom Nav (<= 900px) -->
+    <nav id="mobile-nav" aria-label="Mobile navigation">
+      <button type="button" class="mobile-nav-btn active" data-mob-tab="home">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-mob-tab="search">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+        <span>Search</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-mob-tab="library">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Your Library</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-mob-tab="account">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span>Account</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Full-Screen Now Playing / Synced Lyrics / Queue Overlay -->
+  <div id="fs-overlay" class="hidden" aria-hidden="true">
+    <div class="fs-bg" id="fs-bg"></div>
+    <div class="fs-scrim"></div>
+    <div class="fs-top">
+      <button type="button" class="icon-btn fs-close-btn" id="fs-close" title="Close" aria-label="Close">⌄</button>
+      <div class="fs-switcher" role="tablist">
+        <button type="button" class="fs-tab active" data-fs-tab="cover">Cover</button>
+        <button type="button" class="fs-tab" data-fs-tab="lyrics">Lyrics</button>
+        <button type="button" class="fs-tab" data-fs-tab="queue">Queue</button>
+      </div>
+      <button type="button" class="fs-speed-pill" id="fs-speed-pill">1.0x</button>
+    </div>
+
+    <div class="fs-body">
+      <div class="fs-panel" id="fs-cover-panel">
+        <div class="fs-art-wrap">
+          <div class="fs-art" id="fs-cover"></div>
+          <video class="fs-canvas-video hidden" id="fs-canvas-video" muted loop playsinline preload="auto"></video>
+          <img class="fs-canvas-video hidden" id="fs-canvas-img" alt="">
+        </div>
+      </div>
+
+      <div class="fs-panel hidden" id="fs-lyrics-panel">
+        <div class="fs-lyrics-scroll" id="fs-lyrics-scroll"></div>
+      </div>
+
+      <div class="fs-panel hidden" id="fs-queue-panel">
+        <div class="fs-queue-list" id="fs-queue-list"></div>
+      </div>
+    </div>
+
+    <div class="fs-bottom">
+      <div class="fs-track-row">
+        <div class="fs-track-meta">
+          <div class="fs-title" id="fs-title">Not playing</div>
+          <div class="fs-artist" id="fs-artist"></div>
+        </div>
+        <button type="button" class="ctrl-btn save-btn" id="fs-like" aria-label="Save to Liked Songs">♡</button>
+      </div>
+      <div class="fs-progress-row">
+        <input type="range" id="fs-seek" min="0" max="1000" value="0" aria-label="Seek">
+        <div class="fs-times"><span id="fs-elapsed">0:00</span><span id="fs-total">0:00</span></div>
+      </div>
+      <div class="fs-controls">
+        <button type="button" class="ctrl-btn" id="fs-shuffle" aria-label="Shuffle">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn" id="fs-prev" aria-label="Previous">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M19 20 9 12l10-8z"/><rect x="4" y="4" width="2.4" height="16" rx="1"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn play-pause" id="fs-play" aria-label="Play or Pause">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn" id="fs-next" aria-label="Next">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 4l10 8-10 8z"/><rect x="17.6" y="4" width="2.4" height="16" rx="1"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn" id="fs-repeat" aria-label="Repeat">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+      </div>
+      <div class="fs-remix-bar">
+        <button type="button" class="speed-preset-btn" data-fs-speed="0.85">0.85x Slowed</button>
+        <button type="button" class="speed-preset-btn" data-fs-speed="1.0">1.0x Normal</button>
+        <button type="button" class="speed-preset-btn" data-fs-speed="1.15">1.15x Sped Up</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-root" class="modal-root hidden" aria-hidden="true">
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Dialog">
+      <div class="modal-head"><span id="modal-title">Dialog</span><button type="button" class="icon-btn" data-modal-close aria-label="Close">✕</button></div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" role="status" aria-live="polite"></div>
+  <audio id="audio" preload="auto" crossorigin="anonymous"></audio>
+  <script src="./app.js"></script>
+</body>
+</html>
