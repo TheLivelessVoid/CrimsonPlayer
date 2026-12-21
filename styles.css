@@ -995,6 +995,7 @@ html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::aft
 }
 
 #mobile-nav { display: none; }
+.fs-volume-row { display: none; }
 .empty-state { padding: 48px 20px; text-align: center; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
 
 /* ============================================================
@@ -1143,6 +1144,8 @@ button:active { transform: scale(.96); }
 
 @media (max-width: 900px) {
   .cx-mobile { display: inline-flex !important; }
+  .fs-volume-row { display: flex; align-items: center; gap: 10px; }
+  .fs-volume-row input { flex: 1; min-width: 0; height: 28px; accent-color: var(--accent); }
   #btn-account { display: none; } /* already in the bottom bar */
   #main { inset: 0 0 calc(136px + env(safe-area-inset-bottom)) 0; border-radius: 0; }
   .top-search { height: 42px; min-width: 0; }
