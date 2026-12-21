@@ -4290,6 +4290,7 @@ body.cx-edge #cx-rim{display:block}
 .cx-bighead .view-header-cover{width:clamp(130px,18vw,232px);height:clamp(130px,18vw,232px)}
 .cx-bighead .view-title{font-size:clamp(36px,7vw,96px)}
 .cx-bighead .playlist-toolbar{flex-wrap:wrap}
+@media (max-width:900px){.cx-bighead .view-header{align-items:center}}
 .cx-f{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .cx-f input,#modal-body select{padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);color:var(--text)}
 .cx-list{max-height:40vh;overflow:auto;margin:8px 0}.cx-list label{display:block;padding:6px 0}
