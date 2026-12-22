@@ -150,6 +150,15 @@ function safeOn(idOrEl, evt, fn) {
     return m + ':' + (s < 10 ? '0' : '') + s;
   }
 
+  // Ignores case and accents, and matches every word in any order.
+  function foldText(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+  function matchesQuery(t, query) {
+    const hay = foldText(`${t.title || ''} ${t.artist || ''} ${t.album || ''}`);
+    return foldText(query).split(/\s+/).every((word) => hay.includes(word));
+  }
+
   function generateGradient(seed) {
     let h = 0;
     const str = String(seed || 'crimson');
@@ -1662,18 +1671,22 @@ function safeOn(idOrEl, evt, fn) {
     } catch {}
   }
 
+  function endSleepTimer() {
+    if (!sleepTimerId) return;
+    clearTimeout(sleepTimerId);
+    sleepTimerId = null;
+    sleepTimerEndsAt = 0;
+    if (playbackTarget === 'pc') sendPcCommand({ action: 'pause' });
+    else audio.pause();
+    showToast('Sleep timer ended — playback paused');
+  }
+
   function setSleepTimer(minutes) {
     if (sleepTimerId) { clearTimeout(sleepTimerId); sleepTimerId = null; }
     sleepTimerEndsAt = 0;
     if (!minutes) { showToast('Sleep timer off'); return; }
     sleepTimerEndsAt = Date.now() + minutes * 60000;
-    sleepTimerId = setTimeout(() => {
-      sleepTimerId = null;
-      sleepTimerEndsAt = 0;
-      if (playbackTarget === 'pc') sendPcCommand({ action: 'pause' });
-      else audio.pause();
-      showToast('Sleep timer ended — playback paused');
-    }, minutes * 60000);
+    sleepTimerId = setTimeout(endSleepTimer, minutes * 60000);
     showToast(`Sleep timer set for ${minutes} min`);
   }
 
@@ -1711,6 +1724,17 @@ function safeOn(idOrEl, evt, fn) {
   /* ============================================================
      MEDIA SESSION & POSITION
   ============================================================ */
+  function updatePositionState() {
+    if (!navigator.mediaSession?.setPositionState || !isFinite(audio.duration) || !(audio.duration > 0)) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.playbackRate || 1,
+        position: Math.min(audio.currentTime || 0, audio.duration)
+      });
+    } catch {}
+  }
+
   function updateMediaSession() {
     if (!('mediaSession' in navigator)) return;
     const track = getTrack(currentTrackId);
@@ -1724,13 +1748,7 @@ function safeOn(idOrEl, evt, fn) {
         artwork: art ? [{ src: art, sizes: '512x512', type: 'image/jpeg' }] : []
       });
       navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
-      if (typeof navigator.mediaSession.setPositionState === 'function' && isFinite(audio.duration) && audio.duration > 0) {
-        navigator.mediaSession.setPositionState({
-          duration: audio.duration,
-          playbackRate: audio.playbackRate || 1,
-          position: Math.min(audio.currentTime || 0, audio.duration)
-        });
-      }
+      updatePositionState();
     } catch {}
   }
 
@@ -1872,11 +1890,7 @@ function safeOn(idOrEl, evt, fn) {
     if (view.type === 'search') {
       const q = topSearch.trim().toLowerCase();
       if (!q) return [];
-      return (library.tracks || []).filter((t) =>
-        (t.title || '').toLowerCase().includes(q) ||
-        (t.artist || '').toLowerCase().includes(q) ||
-        (t.album || '').toLowerCase().includes(q)
-      );
+      return (library.tracks || []).filter((t) => matchesQuery(t, q));
     }
     return library.tracks || [];
   }
@@ -2096,11 +2110,7 @@ function safeOn(idOrEl, evt, fn) {
     let tracks = viewTracksFor(currentView);
     if (playlistSearch.trim()) {
       const q = playlistSearch.trim().toLowerCase();
-      tracks = tracks.filter((t) =>
-        (t.title || '').toLowerCase().includes(q) ||
-        (t.artist || '').toLowerCase().includes(q) ||
-        (t.album || '').toLowerCase().includes(q)
-      );
+      tracks = tracks.filter((t) => matchesQuery(t, q));
     }
     if (sortBy === 'title') tracks = [...tracks].sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
     else if (sortBy === 'artist') tracks = [...tracks].sort((a, b) => String(a.artist || '').localeCompare(String(b.artist || '')) || String(a.title || '').localeCompare(String(b.title || '')));
@@ -2894,7 +2904,14 @@ function safeOn(idOrEl, evt, fn) {
      EVENT WIRING (SAFE & RESILIENT)
   ============================================================ */
   function wireEvents() {
+    ['loadedmetadata', 'seeked', 'ratechange'].forEach((n) => audio.addEventListener(n, updatePositionState));
+    // Background tabs and sleeping phones can delay timers, so also check the clock while audio plays.
+    audio.addEventListener('timeupdate', () => {
+      if (sleepTimerId && Date.now() >= sleepTimerEndsAt) endSleepTimer();
+    });
+    let skippedInARow = 0;
     audio.addEventListener('playing', () => {
+      skippedInARow = 0;
       streamRetryCount = 0;
       audioStarting = false; // must be cleared before the panel is redrawn below
       // Load the canvas video only after the audio has started, so it never competes with the song.
@@ -2908,7 +2925,16 @@ function safeOn(idOrEl, evt, fn) {
     audio.addEventListener('error', async () => {
       if (!currentTrackId || playbackTarget === 'pc') return;
       if (audio.error && audio.error.code === 1) return; // aborted by a new load
-      if (streamRetryCount >= 2) { isPlaying = false; updatePlayerUI(); showToast(PLAY_FAILED); return; }
+      if (streamRetryCount >= 2) {
+        // Skip a broken song, but stop after 3 in a row (or when offline) so the queue isn't burned through.
+        const hasNext = queueIndex + 1 < queue.length || (repeatMode === 'all' && queue.length > 1);
+        if (navigator.onLine && hasNext && skippedInARow < 3) {
+          skippedInARow++;
+          showToast('Couldn’t play that song, skipping to the next');
+          nextTrack();
+        } else { isPlaying = false; updatePlayerUI(); showToast(PLAY_FAILED); }
+        return;
+      }
       streamRetryCount++;
       const failedId = currentTrackId;
       const resumeAt = audio.currentTime || 0;
@@ -4168,7 +4194,7 @@ body.cx-edge #cx-rim{display:block}
     const list = body.querySelector('.cx-list'), search = body.querySelector('.inline-search');
     const draw = () => {
       const q = search.value.toLowerCase();
-      list.innerHTML = library.tracks.filter((t) => !have.has(t.id) && `${t.title} ${t.artist}`.toLowerCase().includes(q)).slice(0, 100)
+      list.innerHTML = library.tracks.filter((t) => !have.has(t.id) && matchesQuery(t, q)).slice(0, 100)
         .map((t) => `<label><input type="checkbox" value="${esc(t.id)}" ${chosen.has(t.id) ? 'checked' : ''}> ${esc(t.title)} <small>${esc(t.artist)}</small></label>`).join('');
     };
     search.oninput = draw;
