@@ -1,4 +1,4 @@
-const CACHE_NAME = 'crimson-web-v20';
+const CACHE_NAME = 'crimson-web-v21';
 const SHELL_ASSETS = [
   './',
   './web.html',

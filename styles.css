@@ -1175,11 +1175,11 @@ button:active { transform: scale(.96); }
 .cx-brand { align-self: center; white-space: nowrap; margin-right: 6px; color: var(--accent-text); }
 .cx-head { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--line); pointer-events: none; }
 .cx-col { display: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-dim); font-size: 13px; }
-@media (min-width: 1280px) {
+@media (min-width: 1101px) {
   .cx-cols .track-row[data-cx], .cx-cols .cx-head { grid-template-columns: 36px 48px minmax(180px, 1fr) 56px 64px minmax(0, .5fr) 96px repeat(4, 30px); }
   .cx-cols .cx-col { display: block; }
 }
-@media (max-width: 1279px) { .cx-head { display: none !important; } }
+@media (max-width: 1100px) { .cx-head { display: none !important; } }
 .cx-badge { margin-left: 6px; padding: 1px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #12351f; color: #4ade80; }
 .cx-badge.slow { background: #2e1845; color: #c084fc; }
 .cx-total { color: var(--text-dim); font-size: 13px; }

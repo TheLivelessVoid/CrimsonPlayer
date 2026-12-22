@@ -4587,7 +4587,7 @@ body.cx-edge #cx-rim{display:block}
 
 
   function spawnParticles(anchor, count, kind) {
-    if (reducedMotionEnabled || !anchor || !document.body || typeof document.createElement !== 'function') return false;
+    if (appearance.reducedMotion || !anchor || !document.body || typeof document.createElement !== 'function') return false;
     const rect = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
     if (!rect || !rect.width) return false;
     const cx = rect.left + rect.width / 2;
@@ -4610,7 +4610,7 @@ body.cx-edge #cx-rim{display:block}
   }
 
   function playSaveBurst(btn) {
-    if (!btn || reducedMotionEnabled) return false;
+    if (!btn || appearance.reducedMotion) return false;
     try {
       btn.classList.remove('save-pop');
       void btn.offsetWidth;
@@ -4622,7 +4622,7 @@ body.cx-edge #cx-rim{display:block}
   }
 
   function spawnHeartBurst(anchor) {
-    if (reducedMotionEnabled) return false;
+    if (appearance.reducedMotion) return false;
     if (anchor && anchor.classList) {
       try {
         anchor.classList.remove('heart-pop');
