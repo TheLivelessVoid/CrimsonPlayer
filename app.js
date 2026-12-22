@@ -3907,7 +3907,6 @@ body.cx-edge #cx-rim{display:block}
       if (!t || notified === t.id) return;
       notified = t.id;
       if (!flag('notify', false) || window.Notification?.permission !== 'granted') return;
-      const opts = { body: t.artist || 'Unknown Artist', icon: './icon-192.png', tag: 'crimson-track', silent: true };
       try {
         const reg = await navigator.serviceWorker?.getRegistration();
         if (reg) await reg.showNotification(t.title || 'Untitled', opts);
