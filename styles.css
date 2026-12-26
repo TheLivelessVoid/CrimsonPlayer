@@ -22,8 +22,8 @@ html, body {
   height: 100%;
   overflow: hidden;
   font-family: 'Spotify Mix', system-ui, -apple-system, sans-serif;
-  background: var(--bg);
-  color: var(--text);
+  background: our(--bg);
+  color: our(--text);
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -47,7 +47,7 @@ button * { pointer-events: none; }
   grid-template-rows: minmax(0, 1fr) 90px;
   gap: 10px;
   padding: 10px;
-  background: radial-gradient(1200px 700px at 50% -10%, rgba(255, 255, 255, 0.05), transparent 60%), var(--bg);
+  background: radial-gradient(1200px 700px at 50% -10%, rgba(255, 255, 255, 0.05), transparent 60%), our(--bg);
 }
 
 #sidebar, #main, #now-playing {
@@ -65,7 +65,7 @@ button * { pointer-events: none; }
   flex-direction: column;
 }
 .sidebar-library-panel {
-  background: var(--bg-panel);
+  background: our(--bg-panel);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -78,37 +78,37 @@ button * { pointer-events: none; }
   padding: 16px 16px 10px;
 }
 .library-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.library-title::before { content: '☰'; color: var(--text-dim); }
+.library-title::before { content: '☰'; color: our(--text-dim); }
 .conn-pill {
   font-size: 10.5px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
-  color: var(--text-dim);
+  color: our(--text-dim);
   pointer-events: none;
 }
 .conn-pill.ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
-.conn-pill.warn { background: var(--accent-soft); color: var(--accent-text); }
+.conn-pill.warn { background: our(--accent-soft); color: our(--accent-text); }
 
 .library-search { padding: 0 12px 8px; }
 .library-search input {
   width: 100%;
-  background: var(--bg-card-hover);
+  background: our(--bg-card-hover);
   border: 1px solid transparent;
-  color: var(--text);
+  color: our(--text);
   padding: 8px 12px;
   border-radius: 999px;
   font-size: 12.5px;
   outline: none;
 }
-.library-search input:focus { border-color: var(--border); background: var(--bg-hover); }
+.library-search input:focus { border-color: our(--border); background: our(--bg-hover); }
 
 .library-chips { display: flex; gap: 6px; padding: 0 12px 10px; }
 .library-chip {
-  background: var(--bg-card-hover);
+  background: our(--bg-card-hover);
   border: none;
-  color: var(--text-dim);
+  color: our(--text-dim);
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -1414,3 +1414,42 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .fs-bottom { gap: 6px; }
   .fs-body { padding: 6px 0; }
 }
+
+/* ============================================================
+   PHONE POLISH AND PERFORMANCE (Android / touch)
+============================================================ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+button, .track-row, .shortcut-card, .library-item, .fs-lrc-line, input[type="range"] { touch-action: manipulation; }
+#main-content, #library-scroll, #right-panel-content, .fs-lyrics-scroll, .fs-queue-list {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 900px) {
+  button, .track-row, .shortcut-card, .library-item { -webkit-user-select: none; user-select: none; }
+  #player-cover, .track-cover, .np-queue-cover, .library-item-cover, #fs-cover, .view-header-cover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .42);
+  }
+}
+
+/* Blur behind panels is slow on phone graphics chips. Use solid colors there. */
+@media (max-width: 900px), (pointer: coarse) {
+  #player, #mobile-nav, .speed-pop, .modal-card, .modal-backdrop, .cx-pop, #toast-container, .fs-top, .fs-bottom {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  #player { background: #141416 !important; }
+  #mobile-nav { background: #0e0e10 !important; }
+  .fs-bg { filter: blur(26px) brightness(.5); inset: -8%; }
+}
+
+/* Performance mode (on by default on phones): no heavy glow, no big blur, no beat light. */
+html.perf-lite .fs-bg { display: none !important; }
+html.perf-lite #cx-rim { display: none !important; }
+html.perf-lite .np-cover, html.perf-lite #fs-cover, html.perf-lite .view-header-cover {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5) !important;
+}
+html.perf-lite #main { background: #101012; }
+html.perf-lite #seek-slider { filter: none !important; }
+html.perf-lite button { transition: background .15s ease, opacity .15s ease; }
+html.perf-lite button:active { transform: none; opacity: .78; }

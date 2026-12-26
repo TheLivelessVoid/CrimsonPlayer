@@ -83,8 +83,20 @@
   let eqBands = [0,0,0,0,0,0];
   try { eqBands = JSON.parse(store.get('crimson_web_eq') || 'null') || eqBands; } catch {}
 
-  let audioCtx = null, audioSource = null, dspGraph = null, dspAnalyser = null;
+  let audioCtx = null, audioSource = null, dspGraph = null, dspAnalyse = null;
   let beatBopRaf = 0;
+
+  // Phones get performance mode by default: a simple audio path and no heavy visuals.
+  const IS_PHONE = (() => {
+    try {
+      if (navigator.connection && navigator.connection.saveData) return true;
+      if (Number(navigator.deviceMemory) && Number(navigator.deviceMemory) <= 4) return true;
+      return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900;
+    } catch { return false; }
+  })();
+  let perfMode = 'auto'; // 'auto' | 'on' | 'off'
+  try { const pm = store.get('crimson_web_perf_mode'); if (pm === 'on' || pm === 'off' || pm === 'auto') perfMode = pm; } catch {}
+  let perfLite = perfMode === 'on' || (perfMode === 'auto' && IS_PHONE);
   let currentTheme = store.get('crimson_web_theme') || 'crimson';
   let canvasVisible = store.get('crimson_web_canvas') !== '0';
   let sortBy = store.get('crimson_web_sort') || 'default';
@@ -328,6 +340,26 @@ function safeOn(idOrEl, evt, fn) {
       theme: typeof lib.theme === 'string' && lib.theme ? lib.theme : 'crimson',
       session: lib.session && typeof lib.session === 'object' ? lib.session : {}
     });
+  }
+
+  // Beat sync is set by hand. A cloud copy must never erase a local calibration that is
+  // missing there or was saved later. If the cloud copy is newer, it wins.
+  function mergeSavedBeatSync(cloudTracks, localTracks) {
+    const localById = new Map((localTracks || []).filter((t) => t && t.id).map((t) => [t.id, t]));
+    let kept = false;
+    const tracks = (cloudTracks || []).map((ct) => {
+      if (!ct || !ct.id) return ct;
+      const lt = localById.get(ct.id);
+      if (!lt || !lt.beatSync) return ct;
+      const cloudAt = ct.beatSync ? (Number(ct.beatSync.savedAt) || 0) : -1;
+      const localAt = Number(lt.beatSync.savedAt) || 0;
+      if (localAt >= cloudAt) {
+        kept = true;
+        return Object.assign({}, ct, { beatSync: lt.beatSync });
+      }
+      return ct;
+    });
+    return { tracks, kept };
   }
 
   // The desktop stores asset paths like "C:\\...\\cover-123.jpg". The file name changes when the
@@ -647,6 +679,8 @@ function safeOn(idOrEl, evt, fn) {
 
       if (isNewer || countChanged || tokenChanged) {
         const nextLib = normalizeLibrary(cloud);
+        const mergedBeat = mergeSavedBeatSync(nextLib.tracks, library.tracks);
+        nextLib.tracks = mergedBeat.tracks;
         let changedData = false;
         try { changedData = JSON.stringify(nextLib) !== JSON.stringify(library); } catch { changedData = true; }
         saveCachedLibrary(nextLib, cloudUpdated || new Date().toISOString());
@@ -654,6 +688,7 @@ function safeOn(idOrEl, evt, fn) {
         rebuildTrackIndex();
         hydrateFromLibrarySettings();
         restoreWebSession();
+        if (mergedBeat.kept) scheduleCloudPush({ undo: false });
         if (!opts.background || changedData || tokenChanged) {
           renderSidebar();
           renderMain();
@@ -826,7 +861,8 @@ function safeOn(idOrEl, evt, fn) {
   }
 
   // Save the play state, so the desktop app can pick up where the web player stopped.
-  function saveWebSession() {
+  // push=false saves on this device only (used by the timer during playback, to keep network use low).
+  function saveWebSession(push = true) {
     if (!currentTrackId || radioId || playbackTarget !== 'device') return;
     const t = getTrack(currentTrackId);
     if (!t) return;
@@ -841,7 +877,7 @@ function safeOn(idOrEl, evt, fn) {
     try { saveCachedLibrary(library, new Date().toISOString()); } catch {}
     if (authSession) {
       clearTimeout(sessionSaveTimer);
-      sessionSaveTimer = setTimeout(() => {
+      if (push) sessionSaveTimer = setTimeout(() => {
         sessionSaveTimer = 0;
         scheduleCloudPush({ undo: false });
       }, 5000);
@@ -1138,6 +1174,17 @@ function safeOn(idOrEl, evt, fn) {
     return isMuted ? 0 : Math.pow(volume, 3);
   }
 
+  // True when the sound must go through the Web Audio graph (EQ, sound profile, reverb, 8D or iOS volume).
+  // With no effect on, the phone plays the plain audio element. That path is the smoothest on Android.
+  function audioFxWanted() {
+    if (volumeLocked) return true;
+    if (dspBypass) return false;
+    if (dspProfile && dspProfile !== 'clean') return true;
+    if (dspSpatial) return true;
+    if (dspReverbWet > 0.001) return true;
+    return eqBands.some((v) => Math.abs(Number(v) || 0) > 0.01);
+  }
+
   function ensureDspGraph() {
     if (dspGraph) return dspGraph;
     try {
@@ -1246,26 +1293,62 @@ function safeOn(idOrEl, evt, fn) {
   }
 
   let beatTargets = [];
+  let beatBar = null;
+  let beatRim = null;
   function refreshBeatTargets() {
-    beatTargets = Array.from(document.querySelectorAll('.np-cover, #player-cover, #fs-cover'));
+    // Only elements that are on screen. Hidden panels (phone layout, closed full-screen view) are skipped.
+    beatTargets = Array.from(document.querySelectorAll('.np-cover, #player-cover, #fs-cover'))
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => ({ el, small: el.id === 'player-cover', big: el.id === 'fs-cover', lastT: '', lastS: '' }));
+    beatBar = document.getElementById('seek-slider');
+  }
+  function resetBeatStyles() {
+    for (const t of beatTargets) {
+      t.el.style.transition = ''; t.el.style.transform = ''; t.el.style.boxShadow = '';
+      t.lastT = ''; t.lastS = '';
+    }
+    if (beatBar) beatBar.style.filter = '';
+    if (beatRim) beatRim.style.setProperty('--edge-pulse', '0');
+  }
+  function stopBeatBop() {
+    if (beatBopRaf) { cancelAnimationFrame(beatBopRaf); beatBopRaf = 0; }
+    resetBeatStyles();
+  }
+  // Beat visuals need the audio analyser, so they need the Web Audio graph. Performance mode skips both.
+  function beatFxWanted() {
+    if (perfLite || appearance.reducedMotion) return false;
+    if (appearance.bopEnabled && Number(appearance.bopIntensity) > 0) return true;
+    return store.get('crimson_web_glow') === '1' || store.get('crimson_web_pulse') === '1' || flag('edge', false);
+  }
+  function refreshBeatFx() {
+    if (!beatFxWanted()) { stopBeatBop(); return; }
+    if (!dspGraph) {
+      if (isPlaying && !audio.paused) {
+        ensureDspGraph();
+        try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch {}
+      }
+      return;
+    }
+    if (isPlaying && !audio.paused) startBeatBop();
   }
   function startBeatBop() {
-    if (beatBopRaf) return;
+    if (beatBopRaf || !dspGraph || !beatFxWanted()) return;
+    for (const t of beatTargets) t.el.style.transition = 'none';
     // Same beat model as the desktop app: low-end energy, tempo lock when the BPM is known, then a spring.
     let an, bins, last = performance.now(), peak = 0.22, avg = 0, gate = 0, env = 0, e = 0, vel = 0;
-    let pos = 0, lastT = -9, hit = false, idle = true;
+    let pos = 0, lastT = -9, hit = false, frame = 0;
     const tick = (now) => {
       beatBopRaf = requestAnimationFrame(tick);
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      if (!an && dspGraph) {
-        an = dspGraph.normGain.context.createAnalyser();
+      if (!an) {
+        an = dspGraph.analyser;
         an.fftSize = 2048; an.smoothingTimeConstant = 0.4;
-        dspGraph.normGain.connect(an);
         bins = new Uint8Array(an.frequencyBinCount);
       }
+      const playingNow = isPlaying && !audio.paused;
       let target = 0;
-      if (an && isPlaying && !audio.paused) {
+      if (playingNow) {
         an.getByteFrequencyData(bins);
         const hz = an.context.sampleRate / an.fftSize;
         const lo = Math.max(1, Math.floor(20 / hz)), hi = Math.ceil(150 / hz);
@@ -1294,23 +1377,38 @@ function safeOn(idOrEl, evt, fn) {
       env += (target - env) * (1 - Math.exp(-dt / (target > env ? 0.006 : 0.08)));
       for (let i = 0; i < 2; i++) { vel += ((env - e) * 900 - vel * 34) * dt / 2; e += vel * dt / 2; }
       const p = Math.max(0, Math.min(1.05, e));
-      const still = !isPlaying || audio.paused;
-      if (still && p < 0.005 && idle) return;
-      idle = still && p < 0.005;
-      const glow = store.get('crimson_web_glow') === '1' && !idle;
-      const amount = appearance.bopEnabled && !appearance.reducedMotion ? (Number(appearance.bopIntensity) || 0) / 1000 : 0;
-      // Looked up every frame because the panel redraws and replaces the cover.
-      document.querySelectorAll('.np-cover, #player-cover, #fs-cover').forEach((el) => {
-        const small = el.id === 'player-cover', big = el.id === 'fs-cover';
-        el.style.transition = 'none';
-        el.style.transform = amount && !idle ? `scale(${(1 + amount * p).toFixed(4)})` : '';
-        el.style.boxShadow = glow ? `0 ${small ? '4px 16px' : '10px 34px'} rgba(0,0,0,.42), 0 0 ${((small ? 8 : big ? 32 : 24) + p * (small ? 18 : big ? 58 : 44)).toFixed(1)}px rgba(var(--accent-rgb), ${(0.3 + p * 0.55).toFixed(3)})` : '';
-      });
-      const bar = document.getElementById('seek-slider');
-      if (bar) bar.style.filter = store.get('crimson_web_pulse') === '1' && !idle ? `brightness(${(1 + p * 0.6).toFixed(3)})` : '';
-      let rim = document.getElementById('cx-rim');
-      if (!rim) { rim = document.createElement('div'); rim.id = 'cx-rim'; document.body.appendChild(rim); }
-      rim.style.setProperty('--edge-pulse', p.toFixed(3));
+      if (!playingNow && p < 0.005) {
+        // Nothing moves while paused: stop the loop until the next play.
+        stopBeatBop();
+        return;
+      }
+      const lite = perfLite;
+      const glow = !lite && store.get('crimson_web_glow') === '1';
+      const amount = !lite && appearance.bopEnabled && !appearance.reducedMotion ? (Number(appearance.bopIntensity) || 0) / 1000 : 0;
+      const pulse = !lite && store.get('crimson_web_pulse') === '1';
+      const rimOn = !lite && document.body.classList.contains('cx-edge');
+      // Shadow, filter and edge light repaint the screen. Update them at half rate; the bounce stays at full rate.
+      const heavy = (frame++ & 1) === 0;
+      for (const t of beatTargets) {
+        const el = t.el;
+        if (amount) {
+          const v = (1 + amount * p).toFixed(4);
+          if (v !== t.lastT) { t.lastT = v; el.style.transform = `scale(${v})`; }
+        } else if (t.lastT) { t.lastT = ''; el.style.transform = ''; }
+        if (glow && heavy) {
+          const s = `0 ${t.small ? '4px 16px' : '10px 34px'} rgba(0,0,0,.42), 0 0 ${((t.small ? 8 : t.big ? 32 : 24) + p * (t.small ? 18 : t.big ? 58 : 44)).toFixed(1)}px rgba(var(--accent-rgb), ${(0.3 + p * 0.55).toFixed(3)})`;
+          if (s !== t.lastS) { t.lastS = s; el.style.boxShadow = s; }
+        } else if (!glow && t.lastS) { t.lastS = ''; el.style.boxShadow = ''; }
+      }
+      if (pulse && beatBar && heavy) beatBar.style.filter = `brightness(${(1 + p * 0.6).toFixed(3)})`;
+      else if (!pulse && beatBar && beatBar.style.filter) beatBar.style.filter = '';
+      if (rimOn && heavy) {
+        if (!beatRim || !beatRim.isConnected) {
+          beatRim = document.getElementById('cx-rim');
+          if (!beatRim) { beatRim = document.createElement('div'); beatRim.id = 'cx-rim'; document.body.appendChild(beatRim); }
+        }
+        beatRim.style.setProperty('--edge-pulse', p.toFixed(2));
+      }
     };
     beatBopRaf = requestAnimationFrame(tick);
   }
@@ -1366,6 +1464,19 @@ function safeOn(idOrEl, evt, fn) {
     document.documentElement.style.setProperty('--hero-title-size', Math.max(40, Math.min(100, Number(appearance.titleSize) || 70)) + 'px');
     document.documentElement.classList.toggle('reduced-motion', !!appearance.reducedMotion);
     applyAccentColor();
+    applyPerfMode();
+  }
+
+  function setPerfMode(mode) {
+    perfMode = ['auto', 'on', 'off'].includes(mode) ? mode : 'auto';
+    try { store.set('crimson_web_perf_mode', perfMode); } catch {}
+    applyPerfMode();
+  }
+  function applyPerfMode() {
+    perfLite = perfMode === 'on' || (perfMode === 'auto' && IS_PHONE);
+    try { document.documentElement.classList.toggle('perf-lite', perfLite); } catch {}
+    try { paintHud(); } catch {}
+    try { refreshBeatFx(); } catch {}
   }
 
   function applyChameleonColor(imgUrl) {
@@ -1442,7 +1553,8 @@ function safeOn(idOrEl, evt, fn) {
     document.querySelectorAll('video.np-canvas-video, #fs-canvas-video').forEach((v) => { v.removeAttribute('src'); v.load(); });
     isSeeking = false;
     resetProgressUI(track);
-    ensureDspGraph();
+    // Phones stay on the plain audio path unless a sound effect or beat visual is on (smoother playback, less CPU).
+    if (audioFxWanted() || beatFxWanted()) ensureDspGraph();
     audio.volume = isMuted ? 0 : Math.pow(volume, 3);
     const cov = trackCoverUrl(track);
     if (cov) applyChameleonColor(cov);
@@ -1813,13 +1925,15 @@ function safeOn(idOrEl, evt, fn) {
   function preloadNextTrack() {
     if (playbackTarget !== 'device' || !queue.length || !authSession) return;
     // Do not take tunnel bandwidth while the current song still fills its buffer.
-    if (currentTrackId && !audio.paused && audio.readyState < 4 && bufferedAheadSeconds() < 8) {
+    // Let the current song fill a big buffer first. Phones wait longer, so a download never cuts into the sound.
+    if (currentTrackId && !audio.paused && (audio.readyState < 4 || bufferedAheadSeconds() < (perfLite ? 15 : 8))) {
       schedulePreload(1500);
       return;
     }
     // Keep the next songs and the previous one ready, one download at a time.
+    // Phones and data saver keep the list short: the next song, then the song that plays.
     const saveData = !!(navigator.connection && navigator.connection.saveData);
-    const offsets = saveData ? [1] : CLOUD ? [1, 0] : [1, 2, 3, -1, 0]; // 0 keeps the played song on the device
+    const offsets = saveData ? [1] : perfLite ? [1, 0] : CLOUD ? [1, 0] : [1, 2, 3, -1, 0]; // 0 keeps the played song on the device
     for (const off of offsets) {
       let i = queueIndex + off;
       if (repeatMode === 'all') i = (i + queue.length) % queue.length;
@@ -2665,6 +2779,10 @@ function safeOn(idOrEl, evt, fn) {
             </div>
             ${switchRowHtml('Show Crimson Canvas', 'Play a short looping visual in Now Playing when a track has a Canvas', 'chk-show-canvas', canvasVisible)}
             ${switchRowHtml('Reduced motion', 'Turn off the cover bop and heavy UI animations', 'chk-reduced-motion', !!appearance.reducedMotion)}
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-switch-title">Performance mode</div><div class="setting-desc">Keeps audio smooth. It turns off beat visuals and skips sound processing when no effect is set. Auto is on for phones.</div></div>
+              <select id="sel-perf-mode">${selOpt('auto', 'Auto (Default)', perfMode)}${selOpt('on', 'On', perfMode)}${selOpt('off', 'Off', perfMode)}</select>
+            </div>
           </div>
         </div>
         <div class="settings-section">
@@ -2813,7 +2931,22 @@ function safeOn(idOrEl, evt, fn) {
       const v = document.getElementById('title-size-value');
       if (v) v.textContent = appearance.titleSize + 'px';
     });
-    safeOn('chk-bop', 'change', (e) => { appearance.bopEnabled = e.target.checked; saveAppearance(); applyAppearance(); });
+    safeOn('chk-bop', 'change', (e) => {
+      appearance.bopEnabled = e.target.checked;
+      if (appearance.bopEnabled) {
+        // The bop must work when it is switched on: clear whatever blocks it and say so.
+        if (appearance.reducedMotion) {
+          appearance.reducedMotion = false;
+          const rm = document.getElementById('chk-reduced-motion'); if (rm) rm.checked = false;
+          showToast('Reduced motion turned off — the cover bop is on');
+        } else if (perfMode === 'on' || (perfMode === 'auto' && IS_PHONE)) {
+          setPerfMode('off');
+          const pm = document.getElementById('sel-perf-mode'); if (pm) pm.value = 'off';
+          showToast('Performance mode turned off — the cover bop is on');
+        }
+      }
+      saveAppearance(); applyAppearance();
+    });
     safeOn('setting-bop-intensity', 'input', (e) => {
       appearance.bopIntensity = Number(e.target.value) || 0;
       saveAppearance();
@@ -2828,6 +2961,7 @@ function safeOn(idOrEl, evt, fn) {
       updatePlayerUI();
     });
     safeOn('chk-reduced-motion', 'change', (e) => { appearance.reducedMotion = e.target.checked; saveAppearance(); applyAppearance(); });
+    safeOn('sel-perf-mode', 'change', (e) => { setPerfMode(e.target.value); showToast(perfLite ? 'Performance mode on' : 'Performance mode off'); });
     safeOn('sel-sleep', 'change', (e) => setSleepTimer(Number(e.target.value) || 0));
     safeOn('chk-dsp-bypass', 'change', (e) => { dspBypass = e.target.checked; applyBypass(); applySpeedAndPitch(getTrack(currentTrackId)); });
     safeOn('sel-dsp-profile', 'change', (e) => { dspProfile = e.target.value; try { store.set('crimson_web_dsp_profile', dspProfile); } catch {} ensureDspGraph(); applyDspProfile(); applySpeedAndPitch(getTrack(currentTrackId)); });
@@ -3287,8 +3421,8 @@ function safeOn(idOrEl, evt, fn) {
         audio.play().catch(() => {});
       }, 250 * streamRetryCount);
     });
-    audio.addEventListener('playing', () => { audioStarting = false; updatePlayerUI(); });
-    audio.addEventListener('play', () => { isPlaying = true; updatePlayerUI(); updateMediaSession(); });
+    audio.addEventListener('playing', () => { audioStarting = false; updatePlayerUI(); startBeatBop(); });
+    audio.addEventListener('play', () => { isPlaying = true; updatePlayerUI(); updateMediaSession(); startBeatBop(); });
     audio.addEventListener('pause', () => { isPlaying = false; updatePlayerUI(); updateMediaSession(); try { saveWebSession(); } catch {} });
     audio.addEventListener('ended', () => {
       if (repeatMode === 'one') { audio.currentTime = 0; audio.play().catch(() => {}); }
@@ -3760,7 +3894,8 @@ function safeOn(idOrEl, evt, fn) {
     const flushSession = () => { try { saveWebSession(); } catch {} };
     window.addEventListener('pagehide', flushSession);
     window.addEventListener('beforeunload', flushSession);
-    setInterval(() => { if (isPlaying && !document.hidden && !radioId) flushSession(); }, 8000);
+    // Every 8 s: save the position on this device only. The cloud gets the session on pause and on track change.
+    setInterval(() => { if (isPlaying && !document.hidden && !radioId) { try { saveWebSession(false); } catch {} } }, 8000);
 
     // 2b. Prepare the songs most likely to play first (recently played, then the first tracks).
     try {
@@ -4241,7 +4376,7 @@ function safeOn(idOrEl, evt, fn) {
 
   const sessionStart = Date.now();
   function paintHud() {
-    document.body.classList.toggle('cx-edge', flag('edge', false));
+    document.body.classList.toggle('cx-edge', flag('edge', false) && !perfLite);
     let hud = document.getElementById('cx-hud');
     if (!flag('hud', false)) { hud?.remove(); return; }
     hud = hud || add(document.body, '', '');
@@ -4373,7 +4508,7 @@ body.cx-edge #cx-rim{display:block}
       const row = add(sec, 'setting-row', `<div class="setting-info"><b>${name}</b></div><input type="checkbox">`, 'label');
       const box = row.querySelector('input');
       box.checked = flag(key, def);
-      box.onchange = () => { setFlag(key, box.checked); applyExtraCss(); renderSidebar(); decorate(); };
+      box.onchange = () => { setFlag(key, box.checked); applyExtraCss(); renderSidebar(); decorate(); refreshBeatFx(); };
     };
     toggle('Gapless playback (saved songs)', 'gapless');
     toggle('Volume normalization (saved songs)', 'norm');
@@ -4787,7 +4922,9 @@ body.cx-edge #cx-rim{display:block}
       '<button type="button" class="pill-btn" data-tap>Tap on each beat</button> <button type="button" class="pill-btn" data-auto>Back to automatic</button> ', (b) => {
       const bpm = Number(val(b, 'bpm'));
       if (!(bpm >= 40 && bpm <= 240)) { showToast('Enter a BPM from 40 to 240'); return false; }
-      familyOf(t).forEach((x) => { x.beatSync = { bpm, offsetMs: Number(val(b, 'offset')) || 0 }; });
+      const offsetMs = Number(val(b, 'offset')) || 0;
+      const savedAt = Date.now();
+      familyOf(t).forEach((x) => { x.beatSync = { bpm, offsetMs, savedAt }; });
       playlistsChanged();
     });
     body.querySelector('[data-tap]').onclick = () => {
