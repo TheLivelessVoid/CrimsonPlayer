@@ -37,7 +37,7 @@ Your library, playlists, favorites, settings, session and beat sync calibration 
 - [Lyrics](#lyrics)
 - [Crimson Canvas (looping visual)](#crimson-canvas-looping-visual)
 - [Beat-reactive visuals and beat sync](#beat-reactive-visuals-and-beat-sync)
-- [Remixes and the song editor](#remixes-and-the-song-editor)
+- [Remixes](#remixes)
 - [Playlists, folders and smart playlists](#playlists-folders-and-smart-playlists)
 - [Statistics and Crimson Wrapped](#statistics-and-crimson-wrapped)
 - [Vibe Radar, Radio and Discover](#vibe-radar-radio-and-discover)
@@ -157,7 +157,7 @@ To add more spots, copy a row and change the image file name and alt text.
 - **Loop modes**: Continuous Loop, or Rebound (Boomerang).
 - **Playback speed**: 0.25x to 3x, with **Auto-Match Song Speed** so a slowed or sped-up remix plays the Canvas at the same speed.
 - **Shape**: switch between a rectangle and a square in the Now Playing panel.
-- **Show Canvas for all tracks** switch in the Now Playing panel, and a per-track Canvas in fullscreen.
+- **Show Canvas for all tracks** switch in the Now Playing panel (next to a **Cover Bop** on/off switch), and a per-track Canvas in fullscreen.
 - **Apply to Remix Family**: share one Canvas with the Slowed / Sped Up versions of the same song.
 - Covers, Canvas files, playlist covers and artist pictures are stored locally and uploaded to the cloud media bucket for the web app.
 
@@ -166,7 +166,7 @@ To add more spots, copy a row and change the image file name and alt text.
 ## Beat-reactive visuals and beat sync
 
 - **Beat-reactive cover glow**: a soft glow around the cover that swells with the bass and the beat.
-- **Beat-reactive cover bop**: a subtle bounce of the cover on the beat, with adjustable intensity (0% to 100%).
+- **Beat-reactive cover bop**: a subtle bounce of the cover on the beat, with a quick on/off switch in the Now Playing panel and adjustable intensity (0% to 100%).
 - **Waveform pulse** and **edge light**: the seek waveform and a rim of light around the window pulse with the beat.
 - **Full-screen aurora**: a soft background that moves with the bass.
 - **Beat sync calibration** (from a track menu or right-click on the Now Playing cover):
@@ -182,10 +182,10 @@ To add more spots, copy a row and change the image file name and alt text.
 
 ---
 
-## Remixes and the song editor
+## Remixes
 
-- **Virtual remixes**: create a Slowed (0.85x) or Sped Up (1.15x) version of any song without changing the original.
-- **Song editor**: make a copy with custom speed (0.5x to 2x), reverb, pitch (-12 to +12 semitones, "Pitch changes with speed"), bass boost and track volume, plus custom artwork.
+- **Virtual remixes**: from the Create Remix menu on any song, make a Slowed (0.85x), Sped Up (1.15x), Super Slowed (0.75x) or Super Sped Up (1.30x) version without changing the original.
+- **Create Custom Remix**: make a remix copy with custom speed (0.5x to 2x), reverb, pitch (-12 to +12 semitones, "Pitch changes with speed"), bass boost and track volume, plus custom artwork.
 - **Remix families**: a song and its remix versions share lyrics, Crimson Canvas and beat sync. Play counts can be merged into one total, and remixes can be grouped under the original song in lists.
 
 ---
@@ -243,7 +243,7 @@ To add more spots, copy a row and change the image file name and alt text.
 - **Library sync**: tracks, playlists, folders, favorites, recent plays, radio stations, settings, artist profiles, session and **beat sync** are pushed to and pulled from the cloud.
   - Manual beat sync has a save time. A pull keeps the newer calibration, and keeps a local one if the cloud copy has none. It never gets silently lost.
   - A "Synced from cloud" toast and the account menu show the last sync time. "Sync Now" runs a manual sync.
-- **Media sync**: covers, Canvas files, playlist covers and artist pictures upload to a cloud media bucket, and removed files are deleted from it.
+- **Media sync**: songs, covers, Canvas files, playlist covers and artist pictures upload to a cloud media bucket, and removed files are deleted from it. New songs added on the PC upload their audio on the next cloud sync ("Sync Now"), so they play in the web app without a separate script.
 - **CrimsonPlayer Web** (Settings → Account & Mobile → "Enable CrimsonPlayer Web (Anywhere Access)"):
   - Serves the web app on your local network (LAN URL) and starts a Cloudflare Tunnel so it works over 4G/5G from anywhere.
   - Shows the public URL, a Copy URL button, the LAN URL and a QR code to open it on a phone.
@@ -252,6 +252,7 @@ To add more spots, copy a row and change the image file name and alt text.
   - Responsive layout with a mobile bottom navigation bar (Home, Search, Library, Account) and mobile mini-player.
   - Stream from your PC, stream from cloud storage, or control the PC.
   - Now Playing / synced lyrics / queue full-screen overlay, speed presets (0.85x, 1.0x, 1.15x), sleep timer, Vibe mixes, Crimson Wrapped, radio, Discover, beat bop and edge glow.
+  - **Offline songs**: right-click a song (or long-press on Android) and choose **Download for offline**, or open Settings → Offline and click **Download all songs**. Saved songs play with no internet. Remove one song from its menu, or remove all in Settings.
   - Smart preloading, partial song caching for fast first play, and cloud media links with refreshed tokens.
 
 ---
