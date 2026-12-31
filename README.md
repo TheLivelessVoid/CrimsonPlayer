@@ -104,7 +104,7 @@ To add more spots, copy a row and change the image file name and alt text.
 - **Artist profiles**: picture, "About" bio, top songs and discography. Profiles can be edited and auto-filled.
 - **Auto-fill missing details**: fills only blank fields for one track, one artist or the whole library (album, genre, year, cover, lyrics, artist picture and bio). Existing values stay untouched.
 - **Library health**: check that every file exists, relink a moved folder, remove missing entries, find and remove duplicates.
-- **Backups**: rolling copies before tracks or playlists are removed, plus an hourly backup. The last 12 are kept and can be restored from Settings.
+- **Backups**: rolling copies before tracks or playlists are removed, plus an hourly backup. The last 12 are kept and can be restored from Settings. The restore list shows the song count, playlist count and play count of each backup. If the library file is broken, the newest valid backup opens automatically. If the library opens empty and a backup has songs or playlists, the app shows a Restore button. An empty app state never overwrites the library file, and an empty cloud copy never removes local songs, playlists or scan folders. Cover files and Canvas files used by a backup are kept so a restore still shows artwork. If artwork files are missing after a restore, **Settings → Library health → Repair artwork** downloads them from the cloud media bucket again, or extracts the song cover from the audio file.
 - **Export / import**: save the whole library to JSON, merge a JSON export, or import M3U and XSPF playlists.
 - **Undo**: `Ctrl+Z` restores the last change in this session (playlists, tracks, metadata, beat calibration). Settings shows an undo history.
 - **Sidebar**: collapse and expand, drag to resize, pin/unpin/reorder built-in items, and choose a view mode (compact or default, list or grid).
@@ -156,6 +156,7 @@ To add more spots, copy a row and change the image file name and alt text.
 - Add an MP4, WebM or GIF to a track as its **Crimson Canvas**. The cover changes into the Canvas when playback starts.
 - **Loop modes**: Continuous Loop, or Rebound (Boomerang).
 - **Playback speed**: 0.25x to 3x, with **Auto-Match Song Speed** so a slowed or sped-up remix plays the Canvas at the same speed.
+- **Sync offset**: in **Calibrate Beat Sync**, nudge the Canvas video by ±1, ±10 or ±100 ms (up to ±5000 ms) so its motion lands on the beat, or shift the loop for another reason. Positive values show the video later.
 - **Shape**: switch between a rectangle and a square in the Now Playing panel.
 - **Show Canvas for all tracks** switch in the Now Playing panel (next to a **Cover Bop** on/off switch), and a per-track Canvas in fullscreen.
 - **Apply to Remix Family**: share one Canvas with the Slowed / Sped Up versions of the same song.
@@ -176,17 +177,35 @@ To add more spots, copy a row and change the image file name and alt text.
   - Fine-tune the offset by ±1, ±10 or ±100 ms.
   - "Reset to Auto" removes the manual calibration.
   - Calibration is shared with the remix family of the song.
-- **Stable timing**: the beat grid reads the audio clock on every frame, so it never drifts when frames are slow or dropped.
-- **Permanent saving**: calibration is saved to disk at once and to the cloud with a save time. A cloud sync never erases a newer manual calibration.
+  - **Canvas video sync offset**: the same dialog can move the Crimson Canvas video ±1, ±10 or ±100 ms at a time (up to ±5000 ms), with a Reset button. It tunes the Canvas to the beat while the song plays. The offset is shared with remix versions that use the same Canvas. When Crimson Canvas is on, the example image at the top of the dialog shows the Canvas video instead of the cover art, and it moves as you nudge the offset.
+- **Stable timing**: the beat grid reads the audio clock on every frame, so it never drifts when frames are slow or dropped. The Canvas video is locked to the audio clock at every start, seek and loop.
 - Smooth cover transition when skipping tracks (can be turned off; respects Reduced Motion).
+
+---
+
+## Song editor
+
+Open **Song Editor** from any song menu (including right-click on the Now Playing cover). It edits the song in place, without changing the audio file.
+
+- **Waveform timeline**: shows the song waveform, the kept range and a live playhead. Click the waveform to jump. Drag the handles to move the trim points and the Cover Bop fades.
+- **Preview**: **Play** and **Restart** audition the song with the current edits applied live. **Loop preview** keeps the preview inside the trimmed range while the dialog is open.
+- **Trim start and end**: play only the part of the song you keep. Set each point to the playhead, nudge by ±0.1 s or ±1 s, or drag the Start and End handles. Playback starts at the trim start and moves to the next song at the trim end (Repeat One repeats the trimmed part).
+- **Auto-Trim Silence**: finds silent space at the start and the end and trims it. The status line shows how much was cut.
+- **Audio fades**: fade the volume in after the trim start and out before the trim end (0 to 30 seconds). Fades follow the song speed.
+- **Cover Bop fades**: set where the cover bounce fades in and where it fades out, plus the fade length (0.2 to 10 seconds). **Auto-Detect Bop Fades** finds where the beat starts and stops and sets the fades there.
+- **Apply to remix versions**: share the edits with Slowed / Sped Up versions of the same audio file (new remixes copy the edits too).
+- Edits apply as you make them, and **Save** keeps them. **Cancel** discards them. Song edits sync to the cloud and have a save time, so a pull keeps the newer value.
 
 ---
 
 ## Remixes
 
 - **Virtual remixes**: from the Create Remix menu on any song, make a Slowed (0.85x), Sped Up (1.15x), Super Slowed (0.75x) or Super Sped Up (1.30x) version without changing the original.
+- **Create All 4 Versions**: make Sped Up, Super Sped Up, Slowed and Super Slowed copies at once, in that order. They join the remix group of the original song.
+- **Sort Remixes**: right-click the main song of a remix group and choose **Sort Remixes** (below Create Remix). The remixes in the group go in this order: Sped Up, Super Sped Up, Slowed, Super Slowed. Other remixes, such as custom ones, go after them.
 - **Create Custom Remix**: make a remix copy with custom speed (0.5x to 2x), reverb, pitch (-12 to +12 semitones, "Pitch changes with speed"), bass boost and track volume, plus custom artwork.
-- **Remix families**: a song and its remix versions share lyrics, Crimson Canvas and beat sync. Play counts can be merged into one total, and remixes can be grouped under the original song in lists.
+- **Remix families**: a song and its remix versions share lyrics, Crimson Canvas, beat sync and song editor settings. Play counts can be merged into one total, and remixes can be grouped under the original song in lists.
+- **Group songs by drag**: turn on **Group remixes** (the button in the list toolbar). Then drag a song onto another song, or onto the main song with the "N remixes" label. The dragged song joins that remix group. If the target song has no remixes yet, this makes a new group. In a playlist, drop on the song title or the remixes label to group, or drop on the rest of the row to reorder. Undo removes a wrong drop. Drag grouping works in the desktop app; the web app shows the same groups after sync.
 
 ---
 
@@ -196,6 +215,7 @@ To add more spots, copy a row and change the image file name and alt text.
 - **Folders** group playlists in the sidebar.
 - **Add songs** dialog with search, multi-select and "Import files…" inside the dialog.
 - **Add to playlist** picker that can also search Discover and add songs from there.
+- **Drag to a playlist**: drag songs onto a playlist in the Your Library sidebar (or a cover in the playlist strip) to add a copy. The source playlist keeps its songs. With **Group remixes** on, dragging a main song with folded remixes copies the whole group. Inside a playlist, dragging a main song moves its folded remixes with it.
 - **Smart playlists**: save filter rules — artist contains, minimum/maximum plays, added after/before, minimum/maximum length, and "not a remix". A live preview shows how many songs match. The playlist updates itself as your library and play counts change.
 - Import and export playlists as M3U / XSPF files.
 
@@ -231,7 +251,7 @@ To add more spots, copy a row and change the image file name and alt text.
 - **Themes**: Crimson Dark, OLED Pure Black, Chameleon Adaptive (adapts to cover art) and Midnight Slate.
 - **Accent color**: pick from presets or a custom color, or reset to the theme default.
 - **Layout options**: sidebar width, artwork size, tracklist density, playlist title size, player bar style (default, compact, large artwork, minimal), cover double-click action (Liked, full-screen lyrics, or slowed toggle) and app zoom (10% to 200%).
-- **Mini player**: shrink the window to a small player.
+- **Mini player**: shrink the window to a small always-on-top player. Drag any edge or corner to resize it. Show or hide the media panel in the middle. The mini player remembers its window size and media panel state when you reopen it or restart the app. Use the exit button in the title bar to return to the normal window. Click the image to switch between cover art and Crimson Canvas. Cover Bop and Glow still work in the mini player.
 - **Shared-element view transitions**: smooth animations when moving between views (respects Reduced Motion).
 - Startup splash screen, collapsible Now Playing panel, and resizable side panels.
 
@@ -241,7 +261,7 @@ To add more spots, copy a row and change the image file name and alt text.
 
 - **Account**: create an account or sign in with email and password (Supabase).
 - **Library sync**: tracks, playlists, folders, favorites, recent plays, radio stations, settings, artist profiles, session and **beat sync** are pushed to and pulled from the cloud.
-  - Manual beat sync has a save time. A pull keeps the newer calibration, and keeps a local one if the cloud copy has none. It never gets silently lost.
+  - Manual beat sync, the Canvas sync offset and song editor settings have a save time. A pull keeps the newer value, and keeps a local one if the cloud copy has none. They never get silently lost.
   - A "Synced from cloud" toast and the account menu show the last sync time. "Sync Now" runs a manual sync.
 - **Media sync**: songs, covers, Canvas files, playlist covers and artist pictures upload to a cloud media bucket, and removed files are deleted from it. New songs added on the PC upload their audio on the next cloud sync ("Sync Now"), so they play in the web app without a separate script.
 - **CrimsonPlayer Web** (Settings → Account & Mobile → "Enable CrimsonPlayer Web (Anywhere Access)"):
@@ -341,7 +361,7 @@ npm run build      # build the Windows app with electron-builder
 
 **Storage:**
 
-- The library is saved as JSON by the Electron main process, with automatic backups in the app data folder.
+- The library is saved as JSON by the Electron main process, with automatic backups in the app data folder. Only one app copy runs at a time, so two windows cannot write the library at the same time.
 - The desktop app can serve the web app on your LAN and tunnel it with `cloudflared`.
 - Cloud sync uses a Supabase `user_library` table and a private `media` storage bucket.
 
